@@ -14,6 +14,9 @@ const CHECKS = [
   ['DegenerateFaces', 'Degenerate faces', 'Triangles with no area.'],
 ];
 
+const THIN_NOTE = 'a thin hollow skin with openings through it: it counts as closed but prints with holes. Repair can\'t fill it; rebuild it as a solid in the app that made it.';
+const thinLine = (n) => `<span class="bad">warning:</span> ${n > 1 ? `${n} parts are` : 'this part is'} ${THIN_NOTE}`;
+
 const fmt = (n) => Number(n).toLocaleString('en-US');
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -198,6 +201,7 @@ export function initRepairTool(root) {
     const rows = CHECKS.map(([key, label, tip]) =>
       `<tr><td><abbr title="${esc(tip)}">${label}</abbr></td><td class="num">${count(before[key])}</td><td class="num">${after ? count(after[key]) : '…'}</td></tr>`);
     rows.push(`<tr><td><abbr title="Separate solid pieces in the file.">Parts</abbr></td><td class="num">${fmt(parts(before))}</td><td class="num">${after ? fmt(parts(after)) : '…'}</td></tr>`);
+    if (before.ThinShells || (after && after.ThinShells)) rows.push(`<tr><td><abbr title="Parts that are a thin hollow skin with openings: closed, but they print with holes.">Thin hollow skins</abbr></td><td class="num">${count(before.ThinShells || 0)}</td><td class="num">${after ? count(after.ThinShells || 0) : '…'}</td></tr>`);
     rows.push(`<tr><td>Triangles</td><td class="num">${fmt(before.FaceCount)}</td><td class="num">${after ? fmt(after.FaceCount) : '…'}</td></tr>`);
     readout.querySelector('tbody').innerHTML = rows.join('');
     readout.hidden = false;
@@ -238,6 +242,7 @@ export function initRepairTool(root) {
       const a = d.analysis;
       const total = CHECKS.reduce((s, [k]) => s + a[k], 0);
       line(`scan: ${fmt(a.FaceCount)} triangles · ${total ? `<span class="bad">${fmt(total)}</span> problems` : '<span class="ok">no problems found</span>'}`);
+      if (a.ThinShells) line(thinLine(a.ThinShells));
       if (d.format === '3mf' && d.unit && d.unit !== 'millimeter') line(`units: ${esc(d.unit)}`, 'dim');
       showReadout(a, null);
       drawPreview($('#preview'), d.before, d.holes);
@@ -261,7 +266,7 @@ export function initRepairTool(root) {
       const clean = a.NakedEdges === 0 && a.NonManifoldEdges === 0 && a.InvertedNormals === 0 && !a.OrientationConflicts;
       const dv = d.volumeBefore > 0 ? Math.abs(d.volumeAfter - d.volumeBefore) / d.volumeBefore : 0;
       line(clean
-        ? `<span class="ok">watertight</span> · ${fmt(a.FaceCount)} triangles · ${(d.timeFix / 1000).toFixed(1)} s`
+        ? `${a.ThinShells ? '<span class="bad">closed, but a thin hollow skin</span>' : '<span class="ok">watertight</span>'} · ${fmt(a.FaceCount)} triangles · ${(d.timeFix / 1000).toFixed(1)} s`
         : `<span class="bad">partly repaired</span> · some problems could not be fixed safely`);
       showReadout(d.before, a);
 

@@ -252,6 +252,54 @@ function dropDebrisShells(verts, faces, V, diag) {
   return keep;
 }
 
+/**
+ * Closed shells that are only a thin skin with openings through it: two surfaces close
+ * together, joined around each opening, so every edge is shared by two faces and the
+ * part counts as watertight, but it prints with holes and next to no inside. Flagged when
+ * a shell has a tunnel (genus > 0) and its mean thickness (2 x volume / area) is under 2%
+ * of its smallest size. Assumes closed shells (no open or shared-by-3+ edges).
+ * shortcut: a fine lattice of thin struts trips it too; add a better test if that shows up.
+ */
+function thinShells(verts, faces, V) {
+  const F = faces.length / 3;
+  const p = new Int32Array(V);
+  for (let i = 0; i < V; i++) p[i] = i;
+  const find = (x) => { while (p[x] !== x) { p[x] = p[p[x]]; x = p[x]; } return x; };
+  for (let f = 0; f < F; f++) {
+    const a = find(faces[f * 3]), b = find(faces[f * 3 + 1]);
+    if (a !== b) p[a] = b;
+    const c = find(faces[f * 3 + 2]), d = find(b);
+    if (c !== d) p[c] = d;
+  }
+  const shells = new Map();
+  const used = new Uint8Array(V);
+  for (let f = 0; f < F; f++) {
+    const r = find(faces[f * 3]);
+    let s = shells.get(r);
+    if (!s) shells.set(r, (s = { f: 0, v: 0, vol: 0, area: 0, box: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] }));
+    const a = faces[f * 3], b = faces[f * 3 + 1], c = faces[f * 3 + 2];
+    s.f++;
+    s.vol += signedVolume(verts, a, b, c);
+    const ux = verts[b * 3] - verts[a * 3], uy = verts[b * 3 + 1] - verts[a * 3 + 1], uz = verts[b * 3 + 2] - verts[a * 3 + 2];
+    const wx = verts[c * 3] - verts[a * 3], wy = verts[c * 3 + 1] - verts[a * 3 + 1], wz = verts[c * 3 + 2] - verts[a * 3 + 2];
+    s.area += Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx) / 2;
+    for (const v of [a, b, c]) {
+      if (!used[v]) { used[v] = 1; s.v++; }
+      for (let d = 0; d < 3; d++) {
+        if (verts[v * 3 + d] < s.box[d]) s.box[d] = verts[v * 3 + d];
+        if (verts[v * 3 + d] > s.box[d + 3]) s.box[d + 3] = verts[v * 3 + d];
+      }
+    }
+  }
+  let thin = 0;
+  for (const s of shells.values()) {
+    const genus = (2 - (s.v - (s.f * 3) / 2 + s.f)) / 2;
+    const smallest = Math.min(s.box[3] - s.box[0], s.box[4] - s.box[1], s.box[5] - s.box[2]);
+    if (genus > 0 && s.area > 0 && (2 * Math.abs(s.vol)) / s.area < smallest * 0.02) thin++;
+  }
+  return thin;
+}
+
 /* ------------------------------------------------------------------ */
 /* Orientation                                                         */
 /* ------------------------------------------------------------------ */
@@ -979,6 +1027,7 @@ export function analyze(mesh) {
     DuplicateFaces: duplicate,
     DegenerateFaces: degenerate,
     DisjointShells: shells > 1 ? shells : 0,
+    ThinShells: nakedEdges === 0 && nonManifold === 0 ? thinShells(verts, faces, vCount) : 0,
     VerticesCount: vCount,
     FaceCount: F,
   };
