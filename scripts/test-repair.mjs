@@ -513,5 +513,25 @@ const turnedPair = (deg, s = 1) => {
   check('stl header: long multi-byte names fit in 80 bytes as valid UTF-8', okAll);
 }
 
+// A thin square tube: outer and inner walls 0.1 apart, joined at both open ends. Closed,
+// every edge shared by two faces, but a skin with openings; a solid box is not flagged.
+{
+  const sq = (h, z) => [[-h, -h, z], [h, -h, z], [h, h, z], [-h, h, z]];
+  const P = [...sq(5, 0), ...sq(5, 10), ...sq(4.9, 0), ...sq(4.9, 10)]; // outer bottom 0-3, outer top 4-7, inner bottom 8-11, inner top 12-15
+  const t = [];
+  const quad = (a, b, c, d) => t.push([a, b, c], [a, c, d]);
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    quad(i, j, 4 + j, 4 + i);          // outer wall
+    quad(8 + j, 8 + i, 12 + i, 12 + j); // inner wall, facing in
+    quad(j, i, 8 + i, 8 + j);          // bottom rim
+    quad(4 + i, 4 + j, 12 + j, 12 + i); // top rim
+  }
+  const a = analyze(weld(parseStl(toStl(t.map((tri) => tri.map((i) => P[i]))))));
+  check('thin tube: closed but flagged as a thin hollow skin', a.NakedEdges === 0 && a.NonManifoldEdges === 0 && a.ThinShells === 1);
+  const cube = analyze(weld(parseStl(toStl(CUBE.map((tri) => tri.map((i) => corners(0, 0, 0, 10)[i]))))));
+  check('solid cube: not a thin skin', cube.ThinShells === 0);
+}
+
 console.log(ok ? 'PASS' : 'FAIL');
 process.exit(ok ? 0 : 1);

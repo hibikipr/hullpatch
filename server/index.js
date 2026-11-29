@@ -179,7 +179,7 @@ export function createApi(config) {
 
     log.counts = r.after;
     const a = r.after;
-    const report = `open=${a.NakedEdges}; nonmanifold=${a.NonManifoldEdges}; flipped=${a.InvertedNormals}; conflicts=${a.OrientationConflicts}; watertight=${r.watertight ? 1 : 0}`;
+    const report = `open=${a.NakedEdges}; nonmanifold=${a.NonManifoldEdges}; flipped=${a.InvertedNormals}; conflicts=${a.OrientationConflicts}; watertight=${r.watertight ? 1 : 0}; thin=${a.ThinShells || 0}`;
     const d = disposition(name, r.outFormat);
     const file = Buffer.from(r.file);
     if (q.get('report') === 'json') {

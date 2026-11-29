@@ -188,7 +188,7 @@ HTTP/1.1 200 OK
 Content-Type: model/stl
 Content-Length: 684
 Content-Disposition: attachment; filename="part_fixed.stl"; filename*=UTF-8''part_fixed.stl
-Hullpatch-Report: open=0; nonmanifold=0; flipped=0; conflicts=0; watertight=1
+Hullpatch-Report: open=0; nonmanifold=0; flipped=0; conflicts=0; watertight=1; thin=0
 Cache-Control: no-store
 X-Content-Type-Options: nosniff
 ```
@@ -208,8 +208,9 @@ reading the body:
 | `flipped` | `InvertedNormals` after repair: faces pointing inward. |
 | `conflicts` | `OrientationConflicts` after repair: edges no winding can make agree. |
 | `watertight` | `1` if the [watertight rule](#what-watertight-means) holds, otherwise `0`. |
+| `thin` | `ThinShells` after repair: parts that are a thin hollow skin with openings. They are watertight but print with holes, and repair can't fix them. |
 
-A good result is `open=0; nonmanifold=0; flipped=0; conflicts=0; watertight=1`. The
+A good result is `open=0; nonmanifold=0; flipped=0; conflicts=0; watertight=1; thin=0`. The
 counts are all from the file you get back, not the one you sent. For a 3MF they are summed
 over all normal parts, once per place each is printed.
 
@@ -222,13 +223,13 @@ The `Hullpatch-Report` header is sent too. The body is `application/json`:
   "before": {
     "NakedEdges": 3, "PlanarHoles": 1, "NonPlanarHoles": 0,
     "NonManifoldEdges": 0, "InvertedNormals": 0, "OrientationConflicts": 0,
-    "DuplicateFaces": 0, "DegenerateFaces": 0, "DisjointShells": 0,
+    "DuplicateFaces": 0, "DegenerateFaces": 0, "DisjointShells": 0, "ThinShells": 0,
     "VerticesCount": 8, "FaceCount": 11
   },
   "after": {
     "NakedEdges": 0, "PlanarHoles": 0, "NonPlanarHoles": 0,
     "NonManifoldEdges": 0, "InvertedNormals": 0, "OrientationConflicts": 0,
-    "DuplicateFaces": 0, "DegenerateFaces": 0, "DisjointShells": 0,
+    "DuplicateFaces": 0, "DegenerateFaces": 0, "DisjointShells": 0, "ThinShells": 0,
     "VerticesCount": 8, "FaceCount": 12
   },
   "volumeBefore": 0.9999999999999999,
@@ -270,7 +271,7 @@ Response `200`, `application/json`. For an STL:
   "analysis": {
     "NakedEdges": 3, "PlanarHoles": 1, "NonPlanarHoles": 0,
     "NonManifoldEdges": 0, "InvertedNormals": 0, "OrientationConflicts": 0,
-    "DuplicateFaces": 0, "DegenerateFaces": 0, "DisjointShells": 0,
+    "DuplicateFaces": 0, "DegenerateFaces": 0, "DisjointShells": 0, "ThinShells": 0,
     "VerticesCount": 8, "FaceCount": 11
   },
   "volume": 0.9999999999999999,
@@ -289,7 +290,7 @@ with one broken cube and one good cube:
     "NakedEdges": 3, "PlanarHoles": 1, "NonPlanarHoles": 0,
     "NonManifoldEdges": 0, "InvertedNormals": 0, "OrientationConflicts": 0,
     "DuplicateFaces": 0, "DegenerateFaces": 0,
-    "VerticesCount": 16, "FaceCount": 23, "DisjointShells": 2
+    "VerticesCount": 16, "FaceCount": 23, "DisjointShells": 2, "ThinShells": 0
   },
   "volume": 2,
   "watertight": false,
@@ -331,6 +332,7 @@ first welded: vertices at the same position count as one.
 | `DuplicateFaces` | Faces that repeat another face's three corners. |
 | `DegenerateFaces` | Faces with (nearly) zero area. |
 | `DisjointShells` | Number of separate connected pieces, or `0` when there is just one. |
+| `ThinShells` | Closed pieces that are only a thin skin with openings through it: two surfaces close together, joined around each opening. Every edge has two faces, so they count as watertight, but they print with holes and almost nothing inside. Repair can't fill them, so they don't count as `problems`. Only checked when there are no open or non-manifold edges. |
 | `VerticesCount` | Vertices after welding. For a 3MF, summed over parts. |
 | `FaceCount` | Triangles. For a 3MF, summed over parts. |
 
@@ -345,7 +347,8 @@ NakedEdges == 0 && NonManifoldEdges == 0 && InvertedNormals == 0 && OrientationC
 That is the same rule the page uses. Duplicate and degenerate faces, extra shells and
 holes counts do not enter into it (holes are naked edges anyway). It means the surface is
 closed, each edge has exactly two faces, and all faces point outward. It does not check
-for self-intersections.
+for self-intersections, and a thin hollow skin with openings (`ThinShells`) is still
+watertight.
 
 ## 3MF behaviour
 

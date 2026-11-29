@@ -202,6 +202,7 @@ paths:
                       DuplicateFaces: 0
                       DegenerateFaces: 0
                       DisjointShells: 0
+                      ThinShells: 0
                       VerticesCount: 8
                       FaceCount: 11
                     volume: 0.9999999999999999
@@ -222,6 +223,7 @@ paths:
                       VerticesCount: 16
                       FaceCount: 23
                       DisjointShells: 2
+                      ThinShells: 0
                     volume: 2
                     watertight: false
                     parts:
@@ -315,11 +317,11 @@ components:
       description: |
         Summary of the repaired file. `open` is `NakedEdges`, `nonmanifold` is
         `NonManifoldEdges`, `flipped` is `InvertedNormals`, `conflicts` is
-        `OrientationConflicts`, all after repair; `watertight` is 1 or 0.
+        `OrientationConflicts`, `thin` is `ThinShells`, all after repair; `watertight` is 1 or 0.
       schema:
         type: string
-        pattern: '^open=\d+; nonmanifold=\d+; flipped=\d+; conflicts=\d+; watertight=[01]$'
-        examples: ['open=0; nonmanifold=0; flipped=0; conflicts=0; watertight=1']
+        pattern: '^open=\d+; nonmanifold=\d+; flipped=\d+; conflicts=\d+; watertight=[01]; thin=\d+$'
+        examples: ['open=0; nonmanifold=0; flipped=0; conflicts=0; watertight=1; thin=0']
     ContentDisposition:
       description: |
         Attachment with the download name, `<name>_fixed.stl` or `<name>_fixed.3mf`: an
@@ -367,6 +369,7 @@ components:
         - DuplicateFaces
         - DegenerateFaces
         - DisjointShells
+        - ThinShells
         - VerticesCount
         - FaceCount
       properties:
@@ -406,6 +409,13 @@ components:
           type: integer
           minimum: 0
           description: Number of separate connected pieces, or 0 when there is only one.
+        ThinShells:
+          type: integer
+          minimum: 0
+          description: |
+            Closed pieces that are only a thin skin with openings through it. They count as
+            watertight but print with holes. Repair can't fill them, so they are not in
+            `problems`. Only checked when there are no naked or non-manifold edges.
         VerticesCount:
           type: integer
           minimum: 0
@@ -487,8 +497,8 @@ components:
           contentEncoding: base64
           description: The repaired file, base64.
       examples:
-        - before: { NakedEdges: 3, PlanarHoles: 1, NonPlanarHoles: 0, NonManifoldEdges: 0, InvertedNormals: 0, OrientationConflicts: 0, DuplicateFaces: 0, DegenerateFaces: 0, DisjointShells: 0, VerticesCount: 8, FaceCount: 11 }
-          after: { NakedEdges: 0, PlanarHoles: 0, NonPlanarHoles: 0, NonManifoldEdges: 0, InvertedNormals: 0, OrientationConflicts: 0, DuplicateFaces: 0, DegenerateFaces: 0, DisjointShells: 0, VerticesCount: 8, FaceCount: 12 }
+        - before: { NakedEdges: 3, PlanarHoles: 1, NonPlanarHoles: 0, NonManifoldEdges: 0, InvertedNormals: 0, OrientationConflicts: 0, DuplicateFaces: 0, DegenerateFaces: 0, DisjointShells: 0, ThinShells: 0, VerticesCount: 8, FaceCount: 11 }
+          after: { NakedEdges: 0, PlanarHoles: 0, NonPlanarHoles: 0, NonManifoldEdges: 0, InvertedNormals: 0, OrientationConflicts: 0, DuplicateFaces: 0, DegenerateFaces: 0, DisjointShells: 0, ThinShells: 0, VerticesCount: 8, FaceCount: 12 }
           volumeBefore: 0.9999999999999999
           volumeAfter: 0.9999999999999999
           watertight: true
