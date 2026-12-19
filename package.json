@@ -15,7 +15,7 @@
     "test:repair": "node scripts/test-repair.mjs && node scripts/test-api.mjs"
   },
   "devDependencies": {
-    "vite": "^8.4.2"
+    "vite": "^8.4.4"
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^5.3.1",
